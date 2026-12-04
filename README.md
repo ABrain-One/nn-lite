@@ -2,8 +2,9 @@
 
 <img src='https://abrain.one/img/nnlite-logo.png' width='25%'/>
 
-<sub><a href='https://pypi.python.org/pypi/nn-lit'><img src='https://img.shields.io/pypi/v/nn-lit.svg'/></a> <a href="https://pepy.tech/project/nn-lit"><img alt="GitHub release" src="https://static.pepy.tech/badge/nn-lit"></a> <br/>
+<sub><a href='https://pypi.python.org/pypi/nn-lit'><img src='https://img.shields.io/pypi/v/nn-lit.svg'/></a> <a href="https://pepy.tech/project/nn-lit"><img alt="GitHub release" src="https://static.pepy.tech/badge/nn-lit"></a> <a href='https://doi.org/10.21105/joss.11419'><img src='https://joss.theoj.org/papers/10.21105/joss.11419/status.svg'/></a><br/>
 short alias  <a href='https://pypi.python.org/pypi/lmob'>lmob</a></sub>
+
 
 The original open-source version of the <a href='https://github.com/ABrain-One/NN-Lite/'>NN Lite</a> was developed by <strong>Faraz Kayani</strong>, <strong>Saif U Din</strong> and <strong>Muhammad Ahsan Hussain</strong> at the Computer Vision Laboratory, University of Würzburg, Germany, under the supervision and technical guidance of <strong>Dr. D. Ignatov</strong>, whose foundational work established the basis for the project.
 
