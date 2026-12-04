@@ -23,8 +23,6 @@ authors:
 repository-code: "https://github.com/ABrain-One/nn-lite"
 url: "https://ABrain.one"
 license: MIT
-version: 1.0.2
-date-released: 2026-11-17
 keywords:
   - Python
   - Android
@@ -34,3 +32,27 @@ keywords:
   - quantization
   - benchmarking
   - LiteRT
+preferred-citation:
+  type: article
+  title: "NN-Lite: Automated Benchmarking of PyTorch Models on Android Devices"
+  authors:
+    - given-names: Dmitry
+      family-names: Ignatov
+      orcid: "https://orcid.org/0000-0002-6339-1200"
+    - given-names: Faraz
+      family-names: Kayani
+      orcid: "https://orcid.org/0009-0000-7769-6016"
+    - given-names: Sarmad
+      family-names: Kayani
+      orcid: "https://orcid.org/0009-0003-4156-4291"
+    - given-names: Radu
+      family-names: Timofte
+      orcid: "https://orcid.org/0000-0002-1478-0402"
+  journal: "Journal of Open Source Software"
+  issn: "2475-9066"
+  volume: 11
+  issue: 128
+  start: 11419
+  year: 2026
+  doi: "10.21105/joss.11419"
+  url: "https://doi.org/10.21105/joss.11419"
