@@ -293,6 +293,20 @@ for how to propose changes and how the project is maintained.
 If you find this project to be useful for your research, please consider citing our articles:
 ```bibtex
 @article{ABrain.NN-Lite,
+    title = {NN-Lite: Automated Benchmarking of PyTorch Models on Android Devices},
+    author = {Dmitry Ignatov and Faraz Kayani and Sarmad Kayani and Radu Timofte},
+    doi = {10.21105/joss.11419},
+    year = 2026,
+    month = {December},
+    volume = {11},
+    number = {128},
+    pages = {11419},
+    issn = {2475-9066},
+    publisher = {The Open Journal},
+    journal = {Journal of Open Source Software}
+}
+
+@article{ABrain.AI-Edge,
     title = {AI on the Edge: An Automated Pipeline for PyTorch-to-Android Deployment and Benchmarking},
 	author = {Saif U Din and Muhammad Ahsan Hussain and Mohsin Ikram and Faraz Kayani and Dmitry Ignatov and Radu Timofte},
 	doi = {10.20944/preprints202511.1831.v2},
@@ -318,7 +332,6 @@ If you find this project to be useful for your research, please consider citing 
 	pages = {3810--3818},		
 	year={2026}
 }
-
 ```
 
 ## License
