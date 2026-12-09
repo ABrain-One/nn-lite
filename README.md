@@ -21,6 +21,11 @@ Runs are unattended and resumable: NN-Lite waits if the USB cable is unplugged, 
 cool down between models, restarts itself every 50 models (`--restart-every`), and records
 failures instead of skipping them. An optional emulator path (Android Studio) is also included.
 
+Optionally, the same conversion pipeline can profile TFLite graphs on **Qualcomm AI Hub**
+instead of a USB phone (`--ai-hub-token`, optional `--ai-hub-device`). Records use the same
+JSON schema; only the fused inference time AI Hub provides is stored (no invented
+per-backend stats).
+
 ## Requirements
 
 - Linux (tested on Ubuntu) or macOS on Apple Silicon, with Python 3.10 to 3.13 (the pinned LiteRT
@@ -107,6 +112,25 @@ Benchmark a single model (a few minutes):
 nn-lite-bench --models AirNet
 ```
 From a source checkout, the same command is `python -m ab.lite.torch2tflite --models AirNet`.
+
+### Qualcomm AI Hub (optional, no USB phone)
+
+Anyone with a [Qualcomm AI Hub](https://workbench.aihub.qualcomm.com/) account can
+profile the same converted TFLite graphs on cloud devices. Install `qai-hub`
+(already listed in `requirements.txt`), then either:
+
+1. One-time setup: `qai-hub configure --api_token YOUR_TOKEN` (saves `~/.qai_hub/client.ini`; run `chmod 600` on that file), or
+2. Pass the token on every run with `--ai-hub-token`.
+
+```bash
+nn-lite-bench --ai-hub-token YOUR_TOKEN \
+  --ai-hub-device "Samsung Galaxy S25 (Family)" \
+  --models AirNet
+```
+
+Records use the **same JSON schema** as local USB runs. AI Hub returns one fused
+inference time (`--compute_unit all`); separate CPU/GPU/NPU fields that the Hub
+does not provide are left as failures rather than invented. See `doc/API.md`.
 
 NN-Lite converts `AirNet` to FP32 and INT8, times each file on the CPU, GPU and NPU with
 20 runs per backend, and writes (into the nn-dataset checkout instead, if one is used):

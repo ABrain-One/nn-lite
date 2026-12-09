@@ -11,7 +11,9 @@ With several phones connected, choose one with --serial; each phone is benchmark
 by its own run of this script. Runs for phones of different models can share a
 results folder (see ab/lite/locks.py).
 
-Use this version for normal full-coverage runs on a new device.
+Use this version for normal full-coverage runs on a new device. With
+``--ai-hub-token``, conversion is unchanged and timing uses Qualcomm AI Hub
+instead of ADB / ``benchmark_model``.
 
 Models are read from an nn-dataset checkout if one is given with --dataset-root
 or NN_DATASET_ROOT, or found in an "nn-dataset" folder next to the nn-lite
@@ -69,6 +71,7 @@ try:
     from ab.lite import adb
     from ab.lite.locks import downloading, claim
     from ab.lite.options import parser, restart_args
+    from ab.lite import ai_hub
 except ImportError:  # executed as a plain script, e.g. after a session restart
     from results import (extract_error_from_output, benchmark_failed, failed_result,
                          parse_benchmark_output, build_record, EXIT_STATUS)
@@ -79,6 +82,7 @@ except ImportError:  # executed as a plain script, e.g. after a session restart
     import adb
     from locks import downloading, claim
     from options import parser, restart_args
+    import ai_hub
 
 import torch, torchvision, torchvision.transforms as T, litert_torch, tensorflow as tf, numpy as np
 from huggingface_hub import hf_hub_download, list_repo_files
@@ -253,18 +257,28 @@ def run_bench(model_path, backend, runs, log_path=None, model_name=None, mode=No
 def main():
     ap = parser()
     args = ap.parse_args()
+    use_ai_hub = bool(args.ai_hub_token)
 
-    # Choose the phone first, so a wrong choice is reported before any download.
-    devices = adb.connected_devices()
-    try:
-        adb.serial = adb.choose_device(args.serial, devices)
-    except ValueError as e:
-        ap.error(str(e))
-    if devices.get(adb.serial) != "device":
-        print(f"[!] Phone {adb.serial} is not connected or not ready; 'adb devices' lists: "
-              f"{', '.join(f'{s} ({state})' for s, state in devices.items()) or 'no phones'}")
-        wait_for_device()
-    print(f"[SETUP] Phone: {adb.serial}")
+    if use_ai_hub:
+        try:
+            ai_hub.configure(args.ai_hub_token)
+        except ValueError as e:
+            ap.error(str(e))
+        adb.serial = None
+        print(f"[SETUP] Qualcomm AI Hub device: {args.ai_hub_device}")
+    else:
+        # Choose the phone first, so a wrong choice is reported before any download.
+        devices = adb.connected_devices()
+        try:
+            adb.serial = adb.choose_device(args.serial, devices)
+        except ValueError as e:
+            ap.error(str(e))
+        if devices.get(adb.serial) != "device":
+            print(f"[!] Phone {adb.serial} is not connected or not ready; 'adb devices' lists: "
+                  f"{', '.join(f'{s} ({state})' for s, state in devices.items()) or 'no phones'}")
+            wait_for_device()
+        print(f"[SETUP] Phone: {adb.serial}")
+
     local = checkout = None
     if args.model_path:
         try:
@@ -298,24 +312,32 @@ def main():
             models_json = hf_hub_download(SOURCE_REPO, "all_models.json", local_dir=str(work_dir))
         with open(models_json) as f: model_db = json.load(f)
 
-    adb.run("shell", "svc power stayon true")
-    setup_benchmark_binary(force=args.reinstall_bench, checkout=checkout)
-    affinity = fast_cores()
-    if affinity:
-        print(f"[SETUP] benchmark_model runs on the fast cores (taskset {affinity})")
+    affinity = None
+    if use_ai_hub:
+        device_model = args.ai_hub_device
+        device_clean = device_model.replace(" ", "_")
+        os_ver = ""
+        error_log = work_dir / f"benchmark_errors_aihub_{device_clean}.log"
+        print(f"[LOG] AI Hub errors will be appended to: {error_log}")
     else:
-        print("[SETUP] benchmark_model runs on any core: the cores are equally fast, "
-              "their speed is unknown or taskset is missing")
-    warn_about(get_device_state())
+        adb.run("shell", "svc power stayon true")
+        setup_benchmark_binary(force=args.reinstall_bench, checkout=checkout)
+        affinity = fast_cores()
+        if affinity:
+            print(f"[SETUP] benchmark_model runs on the fast cores (taskset {affinity})")
+        else:
+            print("[SETUP] benchmark_model runs on any core: the cores are equally fast, "
+                  "their speed is unknown or taskset is missing")
+        warn_about(get_device_state())
 
-    device_model = adb_getprop("ro.product.model")
-    device_clean = device_model.replace(" ", "_")
-    os_ver = f"{adb_getprop('ro.build.version.release')} | {adb_getprop('ro.build.id')}"
+        device_model = adb_getprop("ro.product.model")
+        device_clean = device_model.replace(" ", "_")
+        os_ver = f"{adb_getprop('ro.build.version.release')} | {adb_getprop('ro.build.id')}"
 
-    error_log = work_dir / f"benchmark_errors_{device_clean}.log"
-    print(f"[LOG] Benchmark errors will be appended to: {error_log}")
+        error_log = work_dir / f"benchmark_errors_{device_clean}.log"
+        print(f"[LOG] Benchmark errors will be appended to: {error_log}")
 
-    # Progress is kept per phone, so a new phone starts from the beginning.
+    # Progress is kept per phone / AI Hub device, so a new target starts from the beginning.
     state_file = progress_file(work_dir, device_clean + ("_custom" if local else ""))
     try:
         claim(state_file, device_model)
@@ -323,7 +345,7 @@ def main():
         sys.exit(f"[ERROR] {e}")
     if args.force and state_file.exists(): state_file.unlink()
     state = load_progress(state_file)
-    print(f"[LOG] Progress for this phone: {state_file}")
+    print(f"[LOG] Progress for this device: {state_file}")
 
     if local:
         names = sorted(local)
@@ -436,22 +458,49 @@ def main():
                 models_to_bench.append(("int8", int8_tflite, int8_dir))
 
             for mode, tflite_path, save_dir in models_to_bench:
-                # A fixed name on the phone: model names come from file names, which may
-                # contain spaces or shell characters, and the path is used in shell commands.
-                dev_p = f"/data/local/tmp/nn_lite_{mode}.tflite"
-                push_model(tflite_path, dev_p)
-                phone_state = get_device_state()  # the state the model is measured in
-                warn_about(phone_state, "   ")
+                if use_ai_hub:
+                    print(f"   [AI Hub] Profiling {mode.upper()} on {device_model}...")
+                    results = ai_hub.profile_tflite(
+                        tflite_path, device_model, job_name=f"nn-lite_{name}_{mode}")
+                    if results["cpu"]["status"] == "failed":
+                        try:
+                            with open(error_log, "a") as f:
+                                f.write("=" * 72 + "\n")
+                                f.write(f"timestamp: {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+                                f.write(f"model:     {name}\n")
+                                f.write(f"mode:      {mode}\n")
+                                f.write(f"backend:   ai-hub\n")
+                                f.write(f"device:    {device_model}\n")
+                                f.write(f"extracted: {results['cpu'].get('error', '')}\n\n")
+                        except Exception as log_err:
+                            print(f"   [LOG WARN] could not write to {error_log}: {log_err}")
+                    # AI Hub does not expose timed-run counts like benchmark_model; record 1.
+                    iterations = 1
+                    memory = ai_hub.empty_memory()
+                    analytics = ai_hub.empty_analytics()
+                else:
+                    # A fixed name on the phone: model names come from file names, which may
+                    # contain spaces or shell characters, and the path is used in shell commands.
+                    dev_p = f"/data/local/tmp/nn_lite_{mode}.tflite"
+                    push_model(tflite_path, dev_p)
+                    phone_state = get_device_state()  # the state the model is measured in
+                    warn_about(phone_state, "   ")
 
-                c = run_bench(dev_p, "cpu", args.android_runs, log_path=error_log, model_name=name, mode=mode, affinity=affinity)
-                g = run_bench(dev_p, "gpu", args.android_runs, log_path=error_log, model_name=name, mode=mode, affinity=affinity)
-                n = run_bench(dev_p, "npu", args.android_runs, log_path=error_log, model_name=name, mode=mode, affinity=affinity)
-                adb_shell(f"rm {dev_p}")
+                    results = {
+                        "cpu": run_bench(dev_p, "cpu", args.android_runs, log_path=error_log,
+                                         model_name=name, mode=mode, affinity=affinity),
+                        "gpu": run_bench(dev_p, "gpu", args.android_runs, log_path=error_log,
+                                         model_name=name, mode=mode, affinity=affinity),
+                        "npu": run_bench(dev_p, "npu", args.android_runs, log_path=error_log,
+                                         model_name=name, mode=mode, affinity=affinity),
+                    }
+                    adb_shell(f"rm {dev_p}")
+                    iterations = args.android_runs
+                    memory = get_android_memory()
+                    analytics = get_device_analytics(affinity, phone_state)
 
-                memory = get_android_memory()
-                final_data = build_record(name, device_model, os_ver, args.android_runs,
-                                          {"cpu": c, "gpu": g, "npu": n}, memory, shape,
-                                          get_device_analytics(affinity, phone_state))
+                final_data = build_record(name, device_model, os_ver, iterations,
+                                          results, memory, shape, analytics)
                 if not final_data["valid"]:
                     print(f"   [INVALID] {mode.upper()}: all backends failed, marking valid=false")
 
@@ -460,7 +509,7 @@ def main():
                 else:
                     model_folder = save_dir / f"img-classification_cifar-10_acc_{name}"
                 model_folder.mkdir(parents=True, exist_ok=True)
-                with open(model_folder / f"android_{device_clean}.json", "w") as f: 
+                with open(model_folder / f"android_{device_clean}.json", "w") as f:
                     json.dump(final_data, f, indent=2)
 
             print(f"   -> Successfully saved {' and '.join(m.upper() for m, _, _ in models_to_bench)} stats.")

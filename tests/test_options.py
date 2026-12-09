@@ -32,7 +32,7 @@ def assert_same_run(before, after):
 def test_every_option_is_handled_by_the_restart():
     """A new option must be added to restart_args, or to NOT_REPEATED if it must not be kept."""
     kept = {"android_runs", "dataset_root", "out", "models", "model_path", "input_size", "calib_dir",
-            "serial", "restart_every"}
+            "serial", "ai_hub_token", "ai_hub_device", "restart_every"}
     options = {a.dest for a in parser()._actions if a.dest != "help"}
     assert options == kept | NOT_REPEATED
 
@@ -71,3 +71,22 @@ def test_android_runs():
     for runs in ("0", "-5"):  # benchmark_model would then time no runs at all
         with pytest.raises(SystemExit):
             parser().parse_args(["--android-runs", runs])
+
+
+def test_restart_keeps_ai_hub_options(tmp_path):
+    out = str(tmp_path / "results")
+    args = parser().parse_args(["--ai-hub-token", "secret-token", "--ai-hub-device",
+                                "Samsung Galaxy S26 (Family)", "--out", out, "--models", "AirNet",
+                                "--android-runs", "5", "--restart-every", "2"])
+    after = restarted(args, out, None)
+    assert after.ai_hub_token == "secret-token"
+    assert after.ai_hub_device == "Samsung Galaxy S26 (Family)"
+    assert after.serial is None
+    assert after.models == ["AirNet"]
+    assert after.android_runs == 5
+
+
+def test_ai_hub_defaults():
+    args = parser().parse_args([])
+    assert args.ai_hub_token is None
+    assert args.ai_hub_device == "Samsung Galaxy S25 (Family)"
