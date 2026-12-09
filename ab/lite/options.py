@@ -52,6 +52,12 @@ def parser():
     ap.add_argument("--serial", default=os.environ.get("ANDROID_SERIAL"),
                     help="Serial number of the phone to benchmark, as listed by 'adb devices' "
                          "(default: $ANDROID_SERIAL, or the only phone connected)")
+    ap.add_argument("--ai-hub-token", default=None, metavar="TOKEN",
+                    help="If set, benchmark via Qualcomm AI Hub instead of a local phone "
+                         "(uses the qai-hub API; no ADB required)")
+    ap.add_argument("--ai-hub-device", default="Samsung Galaxy S25 (Family)",
+                    help="AI Hub device name when --ai-hub-token is set "
+                         "(default: Samsung Galaxy S25 (Family))")
     ap.add_argument("--restart-every", type=_count, default=RESTART_EVERY, metavar="N",
                     help="Restart the process after every N models to release the memory held by the "
                          f"converter; 0 never restarts (default: {RESTART_EVERY})")
@@ -66,7 +72,11 @@ def restart_args(args, results_root, serial, checkout=None):
     delete the progress made so far, or copy the benchmark binary again.
     """
     out = ["--android-runs", str(args.android_runs), "--out", str(results_root),
-           "--serial", serial, "--restart-every", str(args.restart_every)]
+           "--restart-every", str(args.restart_every)]
+    if getattr(args, "ai_hub_token", None):
+        out += ["--ai-hub-token", args.ai_hub_token, "--ai-hub-device", args.ai_hub_device]
+    else:
+        out += ["--serial", serial]
     if checkout:
         out += ["--dataset-root", str(checkout)]
     if args.model_path:

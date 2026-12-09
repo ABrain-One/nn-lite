@@ -28,15 +28,19 @@ nn-lite-bench [--models NAME [NAME ...]] [--android-runs N] [--serial SERIAL] [-
 nn-lite-bench --model-path PATH [PATH ...] [--input-size N] [--calib-dir DIR]
               [--models NAME [NAME ...]] [--android-runs N] [--serial SERIAL] [--restart-every N]
               [--out PATH] [--force]
+nn-lite-bench --ai-hub-token TOKEN [--ai-hub-device NAME] [--models NAME ...]
+              [--dataset-root PATH] [--out PATH] [--force]
 ```
 
 | Option | Default | Meaning |
 |---|---|---|
 | `--models NAME [NAME ...]` | all models | Benchmark only the named models. Names are the model file stems in `ab/nn/nn/`, e.g. `AirNet`, or the file stems of the `--model-path` models. |
-| `--android-runs N` | `20` | Timed runs per backend (1 or more), passed to `benchmark_model --num_runs`. |
+| `--android-runs N` | `20` | Timed runs per backend (1 or more), passed to `benchmark_model --num_runs`. Ignored for AI Hub profiling. |
 | `--dataset-root PATH` | see below | Location of the `nn-dataset` checkout that models are read from and records are written to. An error if `PATH` is not a checkout. |
 | `--out PATH` | the checkout, or `./nn-lite-results` | Folder the records and working files are written to. |
-| `--serial SERIAL` | `$ANDROID_SERIAL`, or the only phone connected | The phone to benchmark, by the serial number `adb devices` lists for it. Needed when several phones are connected. |
+| `--serial SERIAL` | `$ANDROID_SERIAL`, or the only phone connected | The phone to benchmark, by the serial number `adb devices` lists for it. Needed when several phones are connected. Not used with `--ai-hub-token`. |
+| `--ai-hub-token TOKEN` | off | Profile converted TFLite graphs through Qualcomm AI Hub (`qai-hub`) instead of a USB phone. No ADB required. |
+| `--ai-hub-device NAME` | `Samsung Galaxy S25 (Family)` | AI Hub device name when `--ai-hub-token` is set. |
 | `--restart-every N` | `50` | After every N models, pause for 60 s and restart the process, which releases the memory the converter keeps between models; the new process continues from the progress ledger with the same options, except `--force` and `--reinstall-bench`. `0` never restarts. |
 | `--force` | off | Delete the progress ledger of the connected phone and start from the beginning. Other phones are unaffected. |
 | `--reinstall-bench` | off | Push the `benchmark_model` binary to the phone again, even if it is already present. |
@@ -44,11 +48,17 @@ nn-lite-bench --model-path PATH [PATH ...] [--input-size N] [--calib-dir DIR]
 | `--input-size N` | `224` | Square input size for `--model-path` models given as `.py` and `.pt`/`.pth` files. |
 | `--calib-dir DIR` | none | Images for INT8 calibration of `--model-path` models; without it only FP32 is benchmarked. |
 
-The phone must be authorised (`adb devices` must list it in state `device`).
+Without `--ai-hub-token`, the phone must be authorised (`adb devices` must list it in state `device`).
 Without `--serial`, exactly one phone may be in that state; with several, the run
 stops and lists their serial numbers. Every adb command of a run is sent to its
 phone with `adb -s <serial>`. A `--serial` that `adb devices` does not list is
 waited for, as after a USB disconnection.
+
+With `--ai-hub-token`, conversion is unchanged; timing uses the basic AI Hub profile
+API (`submit_profile_job` with `--compute_unit all`). The JSON schema is the same as
+for local phones. AI Hub returns one fused inference time, which is stored as the
+sole successful backend entry; separate CPU/GPU/NPU fields that AI Hub does not
+provide are recorded as failures rather than invented.
 
 Several phones are benchmarked at the same time by starting one run per phone,
 each with its own `--serial`. The runs may use the same results folder, except
@@ -372,6 +382,17 @@ until the run ends; raises `RuntimeError` if another run holds it.
 **`restart_args(args, results_root, serial, checkout=None) -> list`**: the options
 the process restarts itself with after every `--restart-every` models: the same
 options, results folder and phone, without `--force` and `--reinstall-bench`.
+With `--ai-hub-token`, the token and device are kept and `--serial` is omitted.
+
+### `ab.lite.ai_hub`: Qualcomm AI Hub profiling
+
+**`configure(api_token)`**: authenticate this process for the `qai-hub` module API.
+**`profile_tflite(tflite_path, device_name, job_name, options="--compute_unit all") -> dict`**:
+submit a basic profile job, wait, read `estimated_inference_time`, and return
+`{cpu,gpu,npu}` dicts suitable for `build_record`. Only the fused latency is
+marked successful; separate backends AI Hub does not return are `failed_result`.
+**`empty_memory()`** / **`empty_analytics()`**: placeholders for fields the basic
+AI Hub profile does not provide.
 
 ### `ab.lite.torch2tflite`: the pipeline
 
