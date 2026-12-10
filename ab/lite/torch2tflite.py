@@ -469,7 +469,7 @@ def main():
                                 f.write(f"timestamp: {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
                                 f.write(f"model:     {name}\n")
                                 f.write(f"mode:      {mode}\n")
-                                f.write(f"backend:   ai-hub\n")
+                                f.write("backend:   ai-hub\n")
                                 f.write(f"device:    {device_model}\n")
                                 f.write(f"extracted: {results['cpu'].get('error', '')}\n\n")
                         except Exception as log_err:
