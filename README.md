@@ -48,13 +48,6 @@ source .venv/bin/activate
 python -m pip install --upgrade pip
 ```
 
-For Windows:
-```bash
-python3 -m venv .venv
-.venv\Scripts\activate
-python -m pip install --upgrade pip
-```
-
 Install NN-Lite from PyPI:
 ```bash
 pip install nn-lit
