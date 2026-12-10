@@ -39,10 +39,19 @@ per-backend stats).
 
 ## Installation
 
-Create and activate a virtual environment (recommended):
+### Create and activate a virtual environment (recommended).
+
+For Linux/Mac:
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
+python -m pip install --upgrade pip
+```
+
+For Windows:
+```bash
+python3 -m venv .venv
+.venv\Scripts\activate
 python -m pip install --upgrade pip
 ```
 
