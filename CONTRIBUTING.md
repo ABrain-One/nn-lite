@@ -38,7 +38,7 @@ project and makes final decisions on releases and on changes to the record forma
 maintains the physical-device benchmarking engine.
 
 Issues and pull requests are reviewed on a best-effort basis, usually within two weeks. Releases
-are tagged on GitHub and published on PyPI as `nn-lite`.
+are tagged on GitHub and published on PyPI as `nn-lit`.
 
 ## Code of conduct
 
